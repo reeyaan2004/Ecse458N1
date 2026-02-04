@@ -14,4 +14,17 @@ Here are links to different information needed for background:
 Here are links to different information needed for background: 
 - [Firmware](https://www.freecodecamp.org/news/learn-embedded-systems-firmware-basics-handbook-for-devs/)
   Here's another [link](https://www.bytesnap.com/news-blog/firmware-explained-guide/) that's less overwhelming
-- 
+  We can write firmware code in python. [Micropython](https://github.com/micropython/micropython) is an implementation of python used with microcontrollers 
+- [Time series databases](https://www.datacamp.com/blog/time-series-database)
+  Either one of the listed technologies can be used or it is possible to use SQL/POSTGRESQL but it wouldn't be optimized for the purpose
+- For the dashboard with a ui linking with the database, it would d be asier to work with java or python for the backend and javascript for the frontend. If that stage of the project is reached learn/review the following :
+ 
+    * Backend
+
+         * Java or Python
+         * Springboot (framework for java) or flask (framework for python)
+
+    * Frontend
+
+        * Javascript
+        * React.js or Node.js 
