@@ -11,6 +11,8 @@ Here are links to different information needed for background:
 - A [research paper](https://hal.science/hal-05287148/document) done with DECT NR+ that could be useful
 - [Nordic DECT NR+](https://www.nordicsemi.com/Products/Wireless/DECT-NR)
 
+## Technical Requirement 
+
 Here are links to different information needed for background: 
 - [Firmware](https://www.freecodecamp.org/news/learn-embedded-systems-firmware-basics-handbook-for-devs/)
   Here's another [link](https://www.bytesnap.com/news-blog/firmware-explained-guide/) that's less overwhelming
