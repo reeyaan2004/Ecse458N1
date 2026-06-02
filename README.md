@@ -139,13 +139,6 @@ This project will evaluate and document:
 **Capstone Project:** ECSE 458, Winter–Fall 2026  
 **Repository:** [reeyaan2004/Ecse458N1](https://github.com/reeyaan2004/Ecse458N1)
 
-For questions or contributions, please open an issue or pull request.
-
----
-
-## License
-
-*(Specify license as appropriate for your institution and team)*
 
 ---
 
