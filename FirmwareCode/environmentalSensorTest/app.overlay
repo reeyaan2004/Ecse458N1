@@ -1,0 +1,6 @@
+&i2c2 {
+    status = "okay";
+    bme680@76 {
+        status = "okay";
+    };
+};
