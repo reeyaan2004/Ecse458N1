@@ -1,0 +1,11 @@
+config CARRIER
+    int "Carrier ID"
+    help
+      Defines the carrier ID.
+
+config TX_POWER
+    int "TX Power limit in dBm"
+    help
+      Limits TX power to comply with regional regulations.
+
+source "Kconfig.zephyr"
