@@ -61,7 +61,7 @@ nrfutil device list
 
 **NOTE**: Every time something has changed, be it the .conf file or main.c, MAKE SURE to rebuild with the “Build” button under “Actions”.
 
-### Obtain telemetry data from environmental sensor
+## Obtain telemetry data from environmental sensor
 
 List of resources used for writing the environmental sensor driver:
 1. [Zephyr device drivers (Driver categories used: UART, Sensor, I2C, GPIO)](https://docs.zephyrproject.org/latest/doxygen/html/group__io__interfaces.html)
@@ -75,7 +75,7 @@ List of resources used for writing the environmental sensor driver:
 		2. thingy91x_nrf9151_common.dtsi
 		3. thingy91x_nrf9151common-pinctrl.dtsi
 
-### Firmware Architecture Justification
+## Firmware Architecture Justification
 
 The driver for the  Thingy:91X was written using standard Zephyr API functions  rather than custom bare-metal implementation was due to the following factors:
 1. ##### Standardization and portability:
@@ -87,8 +87,39 @@ The driver for the  Thingy:91X was written using standard Zephyr API functions  
 3. ##### Maintainability:
 	- Relying on well-documented RTOS functions significantly streamlines the development process and makes writing code, changes and maintenance easier. 
 
+#### Delayayable Work Queue vs main() loop
 
-### With regards to the .overlay file:
+Instead of running the sampling logic inside a dedicated thread or blocking the main() loop, the system utilizes Zephyr's System Workqueue via k_work_delayable.
+
+Rationale and Benefits:
+1. **Memory (SRAM) Conservation**: Every dedicated thread in Zephyr requires its own allocated memory stack. By submitting the sampling task to the pre-existing, kernel-managed System Workqueue, the firmware avoids reserving an exclusive memory stack, significantly saving RAM. 
+2. **Optimized Deep Sleep. Maximizing Battery life**: By relying on the delayable work queue, the kernel knows exactly when the next sample is due. This allows the device's CPU to enter a low-power deep sleep state (Tickless Idle) between samples, maximizing battery life.
+3. **Frees up the main() thread**: Allows the main() thread to execute other, time-sensitive, critical work without a sampling loop taking up the thread. 
+
+Tradeoffs:
+1. **Execution Jitter**: Due to the System Workqueue being shared with other kernel subsystems and drivers, the strict sampling interval might not perfectly align if another process in executing at the same time the sampling task fires. 
+
+#### Producer-Consumer Model
+The telemetry subsystem uses a Producer-Consumer architecture with a Zephyr Message Queue ```k_msgq```, explicitly avoiding a traditional monolithic ```while(1)``` loop. This choice decouples the deterministic sensor sampling (Producer) from the non-deterministic networking operations (Consumer).
+
+Rationale and Benefits:
+1. **Data Resilience**: Network transmission via DECT NR+ may experience unpredictable latence or network dropouts. The message queue allows the device to buffer up to as many samples as its RAM can hold (up to 50 samples as a default, at a sampling speed of 2 seconds between samples, this allows for 100 seconds). If the network stalls or drops, the sampler continues running seamlessly until the SRAM is filled, in which case the latest sample is dropped, and the queue is drained once the connection recovers, preventing data loss.	
+
+Tradeoff:
+1. **Memory (SRAM) Overhead**: Allocating space to allow a queue consumes significant amounts of SRAM compared to a simple ```while (1)``` loop. 
+
+#### Telemetry data processing offload
+The system architecture deliberately offloads complex data conputation —such as calculating the final Air Quality Index (AQI) or determining precise Battery percentages—to a remote, self-hosted server. The Thingy:91X functions strictly as a raw data telemetry node, transmitting unprocessed sensor values (e.g., raw gas resistance in ohms, raw battery voltage/current) rather than computing the final metrics locally.
+
+Rationale and Benefits:
+1. **Reduces Power Consumption**: Executing floating-point math or battery discharge models requires the CPU to remain in an active state for extended periods and perform computationally heavy tasks. By delegating these tasks to the server, it reduces active CPU time to an absolute minimum. 
+2. **Reduces firmware footprint**: The compuational code and libraries take up significant Flash and SRAM. Offloading these allows for space for critial firmware functions or a larger telemetry queue. 
+
+Tradeoffs:
+1. **Increased Payload Size**: Now, the Thingy:91X has to send raw sensor values that include many more data points than a single battery percentage or air quality number. 
+
+
+## With regards to the .overlay file:
 A custom device tree overlay was created to activate the environmental sensor nodes on the Thingy:91X. By default, certain I2C sensor nodes are disabled in the base board definition to save power. The overlay explicitly sets```status = “okay”``` for these nodes on i2c2 and the bme680 sensor to activate them. 
 
 The hardware configuration for this application relies on a custom device tree overlay [.overlay] to modify the default board definitions provided by the nRF Connect SDK. The base device tree files—specifically **thingy91x_common.dtsi**, **thingy91x_nrf9151_common.dtsi**, and **thingy91x_nrf9151common-pinctrl.dtsi** located in the SDK board directory—establish the baseline physical pin routing, multiplexing, and default power states for the Thingy:91X. To conserve power, many sensor nodes are disabled by default in these base files. The application-specific .overlay file is utilized to explicitly override these defaults [e.g., setting status = "okay"] and enable the required I2C buses and interrupt pins for the environmental sensors. TLDR: Inheritance and Overriding.
