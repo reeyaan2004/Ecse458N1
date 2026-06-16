@@ -118,25 +118,6 @@ Rationale and Benefits:
 Tradeoffs:
 1. **Increased Payload Size**: Now, the Thingy:91X has to send raw sensor values that include many more data points than a single battery percentage or air quality number. 
 
-#### DECT NR+ radio/network initialization
-Unlike standard cellular firmware where network management is offloaded entirely to the modem, this application utilizes the DECT NR+ physical layer. Establishing a DECT radio link and negotiating an IPv6 address requires an asynchronous setup period.
-
-To prevent race conditions where the application layer attempts to create an MQTT socket before the network interface is ready, this firmware implements an event-driven synchronization lock using Zephyr's ```net_mgmt``` API.
-
-How it works:
-1. A hardware semaphore (```network_ready_sem```) suspends the main application thread during boot.
-2. A background event handler listens specifically for the ```NET_EVENT_IPV6_ADDR_ADD``` event from the DECT network interface.
-3. Once the IPv6 address is bound, the handler releases the semaphore, instantly waking the main thread to proceed with MQTT initialization.
-
-Advantages: Guarentees network stability
-
-#### IPv6 on the DECT NR+ architecture
-JSON telemetry via MQTT is transmitted via DECt NR+. While the physical transmission medium utilizes the DECT NR+ standard (via the Nordic DECT PHY binary) rather than traditional LTE-M or Wi-Fi, the application layer remains completely hardware-agnostic.
-1. DECT NR+ has native integration of IPv6
-
-#### Kconfig file and overlay-us.conj
-overlay-su.conj is used to set the DECT NR+ radio to transmit at North America regulator approved frequency and power. 
-Kconfig is needed to define the custom variables of CARRIER and TX_POWER needed for overlay-us.conj as these variables to not exist by default. 
 
 ## With regards to the .overlay file:
 A custom device tree overlay was created to activate the environmental sensor nodes on the Thingy:91X. By default, certain I2C sensor nodes are disabled in the base board definition to save power. The overlay explicitly sets```status = “okay”``` for these nodes on i2c2 and the bme680 sensor to activate them. 

@@ -1,37 +1,31 @@
-/* ======================================================================== */
-/* INCLUDES                                     */
-/* ======================================================================== */
-#include <stdio.h>
-#include <string.h>
-
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/sensor.h>
+#include <stdio.h>
 #include <zephyr/sys/printk.h>
 
-#include <zephyr/net/socket.h>
-#include <zephyr/net/net_if.h>
-#include <zephyr/net/net_core.h>
-#include <zephyr/net/net_context.h>
-#include <zephyr/net/net_mgmt.h>
+#define TELEMETRY_INTERVAL K_SECONDS(2)
+#define QUEUE_MAX_MESSAGES 50  /* Buffer up to 50 offline samples (100 seconds worth under a current 2 seconds between samples) */
+#define SENDER_THREAD_STACK 2048
+#define SENDER_THREAD_PRIORITY 5
 
-#include <nrf_modem_at.h>
+/*-----------------------------------------------------------------------------------------------*/
+/*---------------------------------Enable DECT NR+/Wirepas API/Mesh network code------------------------------------------*/
+/*-----------------------------------------------------------------------------------------------*/
 
-/* ======================================================================== */
-/* MACROS & DEFINES                                 */
-/* ======================================================================== */
-#define TELEMETRY_INTERVAL      K_SECONDS(2)
-#define QUEUE_MAX_MESSAGES      50  /* Buffer up to 50 offline samples (100 seconds worth) */
-#define SENDER_THREAD_STACK     2048
-#define SENDER_THREAD_PRIORITY  5
 
-/* The IPv6 address of the local DECT NR+ Gateway/Sink node */
-#define GATEWAY_IPV6_ADDR       "fd00::1" // Placeholder. Specify the exact address and port. 
-#define GATEWAY_PORT            8080
 
-/* ======================================================================== */
-/* DATA STRUCTURES                                  */
-/* ======================================================================== */
+
+
+/*-----------------------------------------------------------------------------------------------*/
+
+
+
+/* Global device pointers */
+static const struct device *charger;
+static const struct device *bme680_dev;
+
+/* Define the Data Structure */
 struct telemetry_payload {
     int64_t timestamp_ms;
     struct sensor_value temp;
@@ -43,77 +37,23 @@ struct telemetry_payload {
     struct sensor_value batt_temp;
 };
 
-/* ======================================================================== */
-/* GLOBAL VARIABLES & RTOS PRIMITIVES                    */
-/* ======================================================================== */
-/* Global device pointers */
-static const struct device *charger;
-static const struct device *bme680_dev;
-
-/* Message Queue: Reserves RAM to hold 50 telemetry_payload structs safely */
+/* Define the Message Queue */
+/* This reserves RAM to hold 50 telemetry_payload structs safely */
 K_MSGQ_DEFINE(telemetry_msgq, sizeof(struct telemetry_payload), QUEUE_MAX_MESSAGES, 4);
 
-/* Semaphore & Callback Structure for Network Readiness */
-static K_SEM_DEFINE(network_ready_sem, 0, 1);
-static struct net_mgmt_event_callback mgmt_cb;
-
-/* Work Item: Forward declaration and definition for the sampler */
+/* Forward declaration for the work item */
 static void telemetry_sampler_handler(struct k_work *work);
+
+/*Define the work item*/
 K_WORK_DELAYABLE_DEFINE(telemetry_sampler, telemetry_sampler_handler);
 
-/* ======================================================================== */
-/* MODEM & NETWORK MANAGEMENT                           */
-/* ======================================================================== */
-
-/* Initialize the Modem for DECT NR+ */
-void activate_dect_nrplus(void) {
-    int err;
-
-    printk("[MODEM] Turning off modem to configure...\n");
-    nrf_modem_at_printf("AT+CFUN=0");
-
-    /* * AT%XSYSTEMMODE configures the active radio protocols.
-     * Parameters: <LTE-M>, <NB-IoT>, <GNSS>, <DECT NR+>
-     * Set the 4th parameter to 1 to enable DECT NR+ exclusively.
-     */
-    err = nrf_modem_at_printf("AT%%XSYSTEMMODE=0,0,0,1");
-    if (err) {
-        printk("[MODEM] ERROR: Failed to set DECT NR+ system mode!\n");
-        return;
-    }
-
-    printk("[MODEM] Turning modem back on in DECT NR+ mode...\n");
-    err = nrf_modem_at_printf("AT+CFUN=1");
-    if (err) {
-        printk("[MODEM] ERROR: Failed to activate modem!\n");
-        return;
-    }
-
-    printk("[MODEM] DECT NR+ Activated Successfully.\n");
-}
-
-/* Event Handler Function for Network Interface */
-static void net_event_handler(struct net_mgmt_event_callback *cb,
-                              uint32_t mgmt_event, struct net_if *iface)
-{
-    // Check if the event is specifically an IPv6 address being assigned
-    if (mgmt_event == NET_EVENT_IPV6_ADDR_ADD) {
-        printk("Success! IPv6 address bound to DECT interface.\n");
-        
-        // "Give" the semaphore to unblock the main thread
-        k_sem_give(&network_ready_sem);
-    }
-}
-
-/* ======================================================================== */
-/* Consumer/Sending the data and Queue                         */
-/* ======================================================================== */
+/* ---------------------------------------------------------------------- */
+/* CONSUMER: The Dedicated Networking Thread (Send telemetry payload)     */
+/* ---------------------------------------------------------------------- */
 
 void package_and_send_mqtt(struct telemetry_payload *data) {
     /* Create a text buffer large enough to hold the complete JSON string */
     char json_payload[256];
-    int sock;
-    struct sockaddr_in6 gateway_addr;
 
     /* Format the telemetry struct into a valid JSON string using snprintf */
     snprintf(json_payload, sizeof(json_payload),
@@ -136,32 +76,19 @@ void package_and_send_mqtt(struct telemetry_payload *data) {
              data->batt_current.val1, data->batt_current.val2,
              data->batt_temp.val1, data->batt_temp.val2);
 
-    /* Print the exact JSON string to the UART console. */
+    /* * Print the exact JSON string to the UART console.
+     * This is what will show up when you run `sudo screen /dev/ttyACM0`
+     */
     printk("\n[NETWORK] Formatted MQTT JSON Payload:\n%s\n\n", json_payload);
     
-    /* Use Zephyr's native zsock_ prefix */
-    sock = zsock_socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
-    if (sock < 0) {
-        printk("[NETWORK] ERROR: Failed to create socket.\n");
-        return;
-    }
+    /* * Eventually, Wirepas code goes here to send the data over Wirepas mesh network via Wirepas API:
 
-    gateway_addr.sin6_family = AF_INET6;
-    gateway_addr.sin6_port = htons(GATEWAY_PORT);
-    zsock_inet_pton(AF_INET6, GATEWAY_IPV6_ADDR, &gateway_addr.sin6_addr);
+     */
 
-    /* Blast the JSON payload using zsock_sendto */
-    int bytes_sent = zsock_sendto(sock, json_payload, strlen(json_payload), 0,
-                                  (struct sockaddr *)&gateway_addr, sizeof(gateway_addr));
-
-    if (bytes_sent < 0) {
-        printk("[NETWORK] ERROR: Transmission failed.\n");
-    } else {
-        printk("[NETWORK] SUCCESS: %d bytes transmitted.\n", bytes_sent);
-    }
-
-    zsock_close(sock);
+    //k_sleep(K_MSEC(500)); /* Simulating the network delay */
 }
+
+
 
 /* PURELY FOR TESTING OF NETWORK OUTAGE AND DATA QUEUEING ARCHITECTURE*/
 // void package_and_send_mqtt(struct telemetry_payload *data) {
@@ -190,7 +117,7 @@ void package_and_send_mqtt(struct telemetry_payload *data) {
 //              data->batt_temp.val1, data->batt_temp.val2);
 
 //     /* * Print the exact JSON string to the UART console.
-//      * This is what will show up when you run `sudo screen /dev/ttyACM0`
+//      * This is what will show up when you run `sudo screen /dev/ttyACM0 15200`
 //      */
 //     printk("\n[NETWORK] Formatted MQTT JSON Payload:\n%s\n\n", json_payload);
 
@@ -198,12 +125,10 @@ void package_and_send_mqtt(struct telemetry_payload *data) {
 //     printk("[NETWORK] Simulating massive network delay... blocking for 15 seconds.\n");
     
 //     /* The sampler runs every 2 seconds. 
-//      * If the sender pauses for 15 seconds, a backlog of 7-8 messages 
-//      * will pile up in the queue during every send cycle! 
+//      * If the sender pauses for 15 seconds, a backlog of 7-8 messages will pile up in the queue during every send cycle
 //      */
 //     k_sleep(K_SECONDS(15)); 
 // }
-
 
 
 void mqtt_sender_thread(void)
@@ -213,7 +138,7 @@ void mqtt_sender_thread(void)
     printk("[NETWORK] Sender thread started. Waiting for data...\n");
 
     while (1) {
-        /* k_msgq_get will block this thread FOREVER until data enters the queue.
+        /* * k_msgq_get will block this thread FOREVER until data enters the queue.
          * It consumes zero CPU cycles while waiting.
          */
         k_msgq_get(&telemetry_msgq, &incoming_data, K_FOREVER);
@@ -228,9 +153,9 @@ K_THREAD_DEFINE(sender_tid, SENDER_THREAD_STACK,
                 mqtt_sender_thread, NULL, NULL, NULL,
                 SENDER_THREAD_PRIORITY, 0, 0);
 
-/* ======================================================================== */
-/* Producer of Telemetry                                                    */
-/* ======================================================================== */
+/* ---------------------------------------------------------------------- */
+/* PRODUCER: The Strict Timer-Based Sampler (Creates telemetry)           */
+/* ---------------------------------------------------------------------- */
 
 static void telemetry_sampler_handler(struct k_work *work)
 {
@@ -267,9 +192,9 @@ static void telemetry_sampler_handler(struct k_work *work)
     k_work_reschedule(&telemetry_sampler, TELEMETRY_INTERVAL);
 }
 
-/* ======================================================================== */
-/* MAIN APPLICATION                                  */
-/* ======================================================================== */
+/* ---------------------------------------------------------------------- */
+/* MAIN: Hardware wake up verification                                                     */
+/* ---------------------------------------------------------------------- */
 
 int main(void)
 {
@@ -288,17 +213,8 @@ int main(void)
 
     printk("System initialized. Starting dual-thread telemetry...\n");
 
-    /* Activate DECT NR+ */
-    activate_dect_nrplus();
-
-    /* Initialize the callback to listen specifically for IPv6 address additions */
-    net_mgmt_init_event_callback(&mgmt_cb, net_event_handler, NET_EVENT_IPV6_ADDR_ADD);
-    net_mgmt_add_event_callback(&mgmt_cb);
-
-    /* This is where the magic happens. The thread will sleep here indefinitely 
-     * (K_FOREVER) until the net_event_handler gives the semaphore.
-     */
-    k_sem_take(&network_ready_sem, K_FOREVER);
+    /*Activate DECT NR+ or Wirepas, whatever the thing ends up being*/
+    /*TO BE IMPLEMENTED*/
 
     /* Start off the sampler */
     k_work_reschedule(&telemetry_sampler, K_NO_WAIT);
