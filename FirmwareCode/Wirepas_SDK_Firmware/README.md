@@ -31,3 +31,21 @@ As of now, the buffer should therefore primarily be considered a mechanism for a
 
 ## Note
 The buffering strategy described here reflects the current firmware design and may change as implementation and testing progress.
+
+
+## Building the application:
+1. Get Wirepas's SDK installed. 
+2. Build Wirepas's included sample applications with: `docker run --rm -v $(pwd):/home/wirepas/wm-sdk-5g -w /home/wirepas/wm-sdk-5g -ti wirepas/sdk-builder:v2.2 make app_name=custom_app target_board=pca20065`
+3. Go to the built application location, copy paste it and change the name to whatever you'd like.
+4. Grab the app.c file from the repo for the firmware.
+5. change the makefile by filling up the empty fields with: 
+```
+SRCS += $(APP_SRCS_PATH)bme68x/bme68x.c
+INCLUDES += -I$(APP_SRCS_PATH)bme68x
+CFLAGS += -DBME68X_DO_NOT_USE_FPU
+
+```
+6. Grab Bosch's BME68x's API files here: [GitHub](https://github.com/boschsensortec/BME68x_SensorAPI). The files needed are: bme68x.c, bme68x.h, bme68x_defs.h.
+7. Put them into a folder called bme68x within `~/wm-sdk-5g/source/example_apps/NAME_YOU_WROTE_HERE`
+8. Build with: `docker run --rm -v $(pwd):/home/wirepas/wm-sdk-5g -w /home/wirepas/wm-sdk-5g -ti wirepas/sdk-builder:v2.2 make app_name=ENTER_NAME_YOU_WROTE_HERE target_board=pca20065`
+9. the flashable .hex file should be in: `~/wm-sdk-5g/build/pca20065/NAME_YOU_WROTE_HERE/final_image_NAME_OF_APP_app.hex`
