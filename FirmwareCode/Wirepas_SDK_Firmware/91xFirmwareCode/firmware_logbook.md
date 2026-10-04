@@ -26,3 +26,32 @@ Debugging showed that the global bme688_address, although declared with an initi
 After this change, bme68x_init() succeeded and the firmware produced plausible temperature, pressure, humidity, and gas-resistance measurements. Both human-readable telemetry and the raw telemetry payload are now printed over UART.
 
 Current status: BME688 sensing works. Wirepas scheduler/network transmission remains to be debugged separately. nPM1300 battery telemetry is planned but deferred.
+
+## 2026-10-04 — Scheduler functioning
+Wirepas scheduler is working now. 
+```
+        if (configureNodeFromBuildParameters() != APP_RES_OK) //Fill the Node_address, Network_address and Network_channel fields
+    {
+        return;
+
+    }
+```
+The above code is what assigns the `Node_address`, `Network_address`, `Netword_channel` fields required by the scheduler. The stack start state requires `Node_address`, `Network_address`, `Netword_channel`, `Node_role` to be set for a **mesh node**. 
+The `Network_address`,`Network_Channel` are set in the `config.mk` files. **Although, I do not know where the code gets `Node_address` or `Node Role`.**
+
+`app_lib_state_stack_state_e` is found in `util/wms_state.h`.
+`app_res_e` is found in `wms_app.h` within `api/wms_app.h`.
+`ConfigureNodeFromBuildParameter` is found in `util/node_configuration.h`.
+`app_scheduler_res_e` is found in `libraries/scheduler/app_scheduler`.
+
+
+The main reason why it didn't work before was due to the above code AND not having the NR+ Modem firmware flashed onto the Thingy:91X. After flashing the modem firmware, it worked as expected.
+
+Also cleaned up the code by removing the testing code. 
+
+Current status thus far:
+    Sensor sampling: Functioning
+    Scheduler: Functioning
+    Battery Telemetry Sampling: Deferred
+    Network Telemetry: Next task
+    Timestamp synchronization: Queued

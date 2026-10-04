@@ -19,13 +19,11 @@
 #include "api.h"
 #include "uart_print.h"
 #include "node_configuration.h"
+#include "app_scheduler.h"
 
 #define DEBUG_LOG_MODULE_NAME "TEST"
 #define DEBUG_LOG_MAX_LEVEL LVL_INFO
 #include "debug_log.h"
-
-#define TEST_NETWORK_ADDRESS  0x123456
-#define TEST_NETWORK_CHANNEL  1
 
 /* ------------------------   Structure of the data to be sent   --------------------------------------------  */
 typedef struct {
@@ -48,11 +46,6 @@ typedef struct {
     int32_t battery_temperature_centi_celsius;
 
 } telemetry_sensor_sample;
-
-//Forward declarations:
-//static telemetry_sensor_sample test_sample;
-//static bool test_sample_ready = false;
-
 
 
 /* ------------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -101,14 +94,7 @@ static BME68X_INTF_RET_TYPE bme688_i2c_read(uint8_t reg_addr, uint8_t *reg_data,
 
     if (result == I2C_RES_OK) { //is passed. Great. If not, then fail. 
         return BME68X_INTF_RET_SUCCESS;
-    }
-    //TESTING PURPOSES
-        UartPrint_printf(
-    "[BME I2C READ] FAILED: reg=0x%02X len=%lu result=%d\r\n",
-    (unsigned)reg_addr,
-    (unsigned long)length,
-    (int)result);
-    
+    }  
 
     return BME68X_E_COM_FAIL;
 }
@@ -127,7 +113,7 @@ static BME68X_INTF_RET_TYPE bme688_i2c_write(uint8_t reg_addr, const uint8_t *re
      *
      * Bosch's normal BME688 register writes are small, so 32 bytes is plenty for the moment
      */
-    uint8_t tx_buffer[32];  //Declare local scratch buffer on the stack to hold the 1 byte address and 31 bytes of data t owrite. 
+    uint8_t tx_buffer[32];  //Declare local scratch buffer on the stack to hold the 1 byte address and 31 bytes of data to write. 
 
     if ((length + 1u) > sizeof(tx_buffer)) { //Check in cas bosch wants to write more than is possible with previously declared scratch size. Length is the length of the data to be written. lenght + 1 = data to write + 1 byte of addr
         return BME68X_E_COM_FAIL;
@@ -156,41 +142,8 @@ static BME68X_INTF_RET_TYPE bme688_i2c_write(uint8_t reg_addr, const uint8_t *re
     if (result == I2C_RES_OK) {
         return BME68X_INTF_RET_SUCCESS;
     }
-    //TESTING PURPOSES
-    UartPrint_printf(
-    "[BME I2C READ] FAILED: reg=0x%02X len=%lu result=%d\r\n",
-    (unsigned)reg_addr,
-    (unsigned long)length,
-    (int)result);
-
 
     return BME68X_E_COM_FAIL;
-}
-
-static void test_i2c_device(uint8_t address,
-                            uint8_t reg,
-                            const char *name)
-{
-    uint8_t value = 0;
-
-    i2c_xfer_t transfer = {
-        .address = address,
-        .write_ptr = &reg,
-        .write_size = 1,
-        .read_ptr = &value,
-        .read_size = 1,
-        .custom = 0
-    };
-
-    i2c_res_e result = I2C_transfer(&transfer, NULL);
-    
-    //TESTING PURPOSES
-    UartPrint_printf(
-        "[I2C TEST] %s addr=0x%02X result=%d value=0x%02X\r\n",
-        name,
-        (unsigned)address,
-        (int)result,
-        (unsigned)value);
 }
 
 /*
@@ -231,16 +184,7 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
     int8_t result;
 
 
-    ///TESTING PURPOSES
-    UartPrint_printf("[TEST 1] entry address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
-
     memset(sample, 0, sizeof(*sample));
-
-
-    //TESTING PURPOSES
-    UartPrint_printf("[TEST 2] after memset address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
 
 
 /////////////////////////////////////////////
@@ -266,42 +210,16 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
 
 
-
-
-
-//TESTING PURPOSES
-    UartPrint_printf("[TEST 3] before I2C_init address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
-
-
-
-
     i2c_res_e i2c_result = I2C_init(&i2c_config); //THIS is what initializes the I2C module and returns a code. That code is stored in i2c_result and then check if it passed or now. found in i2c.h
-
-//TEST PURPOSES
-    UartPrint_printf("[TEST 5] after I2C_init address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
 
 
     if ((i2c_result != I2C_RES_OK) &&//If initialization didn't succeed and wasn't initialized before hand, something must have happened. Exit early.
         (i2c_result != I2C_RES_ALREADY_INITIALIZED))
     {
-        //TEST
-        UartPrint_printf("[BME] I2C_init FAILED: %d\r\n",
-                         (int)i2c_result);
         return false;
     }
 
-    //TESTING PURPOSES
-    UartPrint_printf("[BME] configured address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
-
-    test_i2c_device(0x76, 0xD0, "BME688");
-    test_i2c_device(0x77, 0xD0, "BME688 alt");
-    test_i2c_device(0x1D, 0x00, "ADXL367");
     /*------------------------------------------------------------------*/
-
-
     /* Initialize BME688 once                                         */
     /* -------------------------------------------------------------- */
 
@@ -319,18 +237,12 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
         
         //Approximate ambient temperature used by Bosch for heater resistance calculation.
-         
         bme.amb_temp = 25;
 
 
         /*
            This performs the BME688 soft reset, reads chip ID, and loads its factory calibration coefficients.
          */
-        //TESTING PURPOSES
-        UartPrint_printf("[BME] address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
-
-
 
         result = bme68x_init(&bme); //THIS INITIALIZES THE BME688 SENSOR. result stores the status code returned by Bosch. bme688x_init found in dme68x.h
 
@@ -362,11 +274,6 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
         if (result != BME68X_OK) { //used to check if the previous conf operations succeeded. 
 
-            //TESTING PURPOSES
-            UartPrint_printf("[BME] bme68x_set_conf FAILED: %d\r\n",
-                     (int)result);   
-
-
             I2C_close();
             return false;
         }
@@ -384,11 +291,6 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
         if (result != BME68X_OK) {
 
-            //TESTING PURPOSES
-            UartPrint_printf("[BME] bme68x_set_heatr_conf FAILED: %d\r\n",
-                     (int)result);
-
-
             I2C_close();
             return false;
         }
@@ -404,12 +306,6 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
     if (result != BME68X_OK) { //If sensor failed to get a sample, abort
 
-        //TESTING PURPOSES
-        UartPrint_printf("[BME] bme68x_set_op_mode FAILED: %d\r\n",
-                    (int)result);
-
-
-
         I2C_close();
         return false;
     }
@@ -420,9 +316,8 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
 
     measurement_delay_us += ((uint32_t)heater.heatr_dur * 1000u); //measurement_delay is in microsecond
                                                                 //so convert ms to us. 
-
- 
-                                                                /*
+                                                   
+    /*
      * Wait until the sensor has finished.
      */
     bme.delay_us(measurement_delay_us, bme.intf_ptr);
@@ -436,26 +331,13 @@ static bool sample_bme688(telemetry_sensor_sample *sample) //defined myself
     I2C_close();
 
 
-    //if ((result != BME68X_OK) || (number_of_fields == 0)) {
-    //    return false;
-    //}
-
-
     if (result != BME68X_OK)
     {
-        //TESTING PURPOSES
-        UartPrint_printf("[BME] bme68x_get_data FAILED: %d\r\n",
-                       (int)result);
-
-
       return false;
     }
 
     if (number_of_fields == 0)
     {
-        //TESTING PURPOSES
-        UartPrint_printf("[BME] get_data returned ZERO fields\r\n");
-
 
         return false;
     }
@@ -565,55 +447,6 @@ static void print_telemetry_sample_uart(const telemetry_sensor_sample *sample)
     UartPrint_printf("======================================\r\n");
 }
 
-#if 0 //remove this later
-/*-------------------------------------------------------------------------------------------------------------------*/
-/* --------------------------------------   Callable Functions   --------------------------------------------------*/
-/*-------------------------------------------------------------------------------------------------------------------*/
-
-/*
- * Simplified lockstep produce consumer, because context dictated that we don't care of past sensor readings.
- */
-
-/* --- Producer ---*/
-static bool telemetry_producer(void)
-{
-    /*
-        Ask the BME688 sampling function to create one complete telemetry sample and place it into test_sample.
-     */
-    if (!sample_bme688(&test_sample))
-    {
-        UartPrint_printf("[PRODUCER] BME688 sampling failed\r\n");
-        return false;
-    }
-
-    test_sample_ready = true; //Tell the consumer that there is now valid data available.
-
-    return true;
-}
-
-
-/* --- Consumer ---*/
-
-static void telemetry_consumer(void)
-{
-    // Don't print anything unless the producer successfully created a sample.
-    if (!test_sample_ready)
-    {
-        return;
-    }
-
-    /*
-        For now, consume the sample by printing it.
-        Later, this is where we would have the wirepas_send function implemented to send over the Mesh network. 
-     */
-    print_telemetry_sample_uart(&test_sample);
-
-
-    test_sample_ready = false; //Now that the sample has been consumed, there is no more sample ready anymore. 
-}
-#endif
-
-
 /*--------------------------------------------------------------------------------------------------------------------------------------------*/
 /* --------------------------------------------------------   Helper Functions   -------------------------------------------------------------*/
 /*--------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -638,7 +471,36 @@ static void print_raw_telemetry_uart(const telemetry_sensor_sample *sample)
     UartPrint_printf("\r\n");
 }
 
+#define SENSOR_SAMPLE_PERIOD_MS       1000
+#define SENSOR_TASK_EXEC_TIME_US      5
 
+
+static uint32_t sensor_sampling_task(void)
+{
+    telemetry_sensor_sample sample;
+
+    //UartPrint_printf("\r\n[SCHEDULER] Taking BME688 sample...\r\n");
+
+    if (sample_bme688(&sample))
+    {
+        //UartPrint_printf("[SCHEDULER] Sample successful\r\n");
+
+        // Human-readable output
+        print_telemetry_sample_uart(&sample);
+
+        // Raw bytes
+        print_raw_telemetry_uart(&sample);
+    }
+    else
+    {
+        UartPrint_printf("[SCHEDULER] ERROR: BME688 sampling failed\r\n");
+    }
+
+    
+     //Run this same function again in 1000 ms
+     
+    return SENSOR_SAMPLE_PERIOD_MS;
+}
 /*--------------------------------------------------------------------------------------------------------------------------------------------*/
 /* --------------------------------------------------------   App_init() block   -------------------------------------------------------------*/
 /*--------------------------------------------------------------------------------------------------------------------------------------------*/
@@ -648,43 +510,28 @@ void App_init(const app_global_functions_t *functions)
 {
     (void)functions;
 
+        if (configureNodeFromBuildParameters() != APP_RES_OK) //Fill the Node_address, Network_address and Network_channel fields
+    {
+        return;
+
+    }
+
     bme688_address = 0x76;
 
     LOG_INIT();
-    UartPrint_printf("[BME] configured address = 0x%02X\r\n",
-                 (unsigned)bme688_address);
 
     UartPrint_printf("\r\n");
     UartPrint_printf("====================================\r\n");
-    UartPrint_printf("BME688 SENSOR TEST STARTING\r\n");
+    UartPrint_printf("BME688 SCHEDULER TEST STARTING\r\n");
     UartPrint_printf("====================================\r\n");
 
-    telemetry_sensor_sample sample;
+    /*
+     * Register the sensor task.
+     * APP_SCHEDULER_SCHEDULE_ASAP: Run the first sample immediately.
+     * SENSOR_TASK_EXEC_TIME_US: tell Wirepas approximately how much execution time this task may require.
+     */
+    App_Scheduler_addTask_execTime( sensor_sampling_task, APP_SCHEDULER_SCHEDULE_ASAP, SENSOR_TASK_EXEC_TIME_US);
 
-    while (1)
-    {
-        UartPrint_printf("\r\nTaking BME688 sample...\r\n");
-
-        if (sample_bme688(&sample))
-        {
-            UartPrint_printf("Sample successful\r\n");
-            
-            //Human readable format
-            print_telemetry_sample_uart(&sample);
-
-            //Hexadecimal format
-            print_raw_telemetry_uart(&sample);
-        }
-        else
-        {
-            UartPrint_printf("ERROR: BME688 sampling failed\r\n");
-        }
-
-        /*
-         * Wait 1 second before taking another sample.
-         * bme688_delay_us() ignores its second argument,
-         * so NULL is fine here.
-         */
-        bme688_delay_us(1000000u, NULL);
-    }
+    lib_state->startStack();
 }
+    
