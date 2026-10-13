@@ -99,6 +99,11 @@ function Home({ onSensor }) {
       <div className="building-viewport">
         <img className="building-image" src="./building-scene.png" alt="Transparent five-storey glass building with four green sensor markers" />
         {floors.map((floor, i) => <button key={floor} title={`Floor ${floor} — view sensors`} className={`building-hotspot hotspot-${i}`} onClick={() => onSensor(sensors[i])} aria-label={`View floor ${floor} sensors`} />)}
+        <button type="button" className="live-indicator" disabled aria-label="Live status">
+          <span className="live-indicator-dot" aria-hidden="true" />
+          <span>Live</span>
+          <ChevronDown className="live-indicator-chevron" size={18} strokeWidth={1.7} aria-hidden="true" />
+        </button>
       </div>
     </section>
   );

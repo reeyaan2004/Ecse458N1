@@ -30,7 +30,7 @@ Navigation, search, sensor inspection dialogs, notification menu, and responsive
 
 **Important:** all sensor readings and logs are currently *demo data*, copied from (or filled in to resemble) the supplied screenshots. They are **not** live readings from the actual Raspberry Pi, MQTT broker or Wirepas gateway. Replace or populate `src/data.js` from your data ingestion API to connect real readings.
 
-The home building is an **image of the exact supplied building**, not a navigable Three.js model. That gives visual fidelity, but you will need a GLB/GLTF model if you want orbit, pan, zoom, or selectable 3D floors. The `.building-viewport` section of `src/main.jsx` is the place to replace the static image with a React Three Fiber scene.
+The home building is an **image of the supplied building**, with the original baked-in Live badge removed. The new **Live** pill is its own non-interactive HTML/CSS status indicator overlaid at the bottom-right of the building view. The building is not a navigable Three.js model. That gives visual fidelity, but you will need a GLB/GLTF model if you want orbit, pan, zoom, or selectable 3D floors. The `.building-viewport` section of `src/main.jsx` is the place to replace the static image with a React Three Fiber scene.
 
 ## Build for deployment
 

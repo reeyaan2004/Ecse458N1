@@ -60,6 +60,53 @@ button:disabled { cursor: not-allowed; }
 .building-hotspot:hover, .building-hotspot:focus-visible { outline:2px solid #2aff74; outline-offset:1px; background:rgba(29,242,92,.12); }
 .hotspot-0 { top:22.4%; }.hotspot-1 { top:37.5%; }.hotspot-2 { top:52.2%; }.hotspot-3 { top:66.4%; }
 
+/* The image contains no Live badge. This is a real disabled HTML button. */
+.live-indicator {
+  position: absolute;
+  right: 1.55%;
+  bottom: 5.4%;
+  min-width: 148px;
+  height: 60px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 17px;
+  border-radius: 999px;
+  background: #fff;
+  border: 0;
+  opacity: 1;
+  -webkit-text-fill-color: #0a1551;
+  color: #0a1551;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.6px;
+  line-height: 1;
+  box-shadow: 0 7px 18px rgba(34, 66, 70, .11);
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  cursor: default;
+  z-index: 2;
+}
+.live-indicator:disabled { cursor: default; opacity: 1; }
+.live-indicator-dot {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #00dd47;
+  box-shadow: 0 0 3px rgba(0, 226, 80, .4);
+  flex: none;
+}
+.live-indicator-chevron { color: #3864b3; margin-left: 1px; flex: none; }
+.live-indicator > svg { color: #3864b3; margin-left: 1px; flex: none; }
+@media (max-width: 790px) {
+  .live-indicator { min-width: 106px; height: 44px; gap: 7px; padding: 0 12px; font-size: 16px; }
+  .live-indicator-dot { width: 15px; height: 15px; }
+  .live-indicator svg { width: 14px; height: 14px; }
+}
+
 /* Devices & Sensors */
 .dark-page { padding:19px 15px 30px; min-height:calc(100vh - var(--topbar-height)); }
 .section-heading { display:flex; align-items:center; gap:15px; margin-bottom:20px; min-height:32px; flex-wrap:wrap; }
