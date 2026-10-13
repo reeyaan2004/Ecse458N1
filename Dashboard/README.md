@@ -11,7 +11,7 @@
 
 | Package | Purpose | Version range in project |
 | --- | --- | --- |
-| `react` | User interface | `^19.0.0` |
+| `react` | User interface | `19.0.0` |
 | `react-dom` | Renders React in the browser | `19.0.0` |
 | `lucide-react` | Sidebar and interface icons | `0.468.0` |
 | `vite` | Development server and production build | `6.0.5` |
