@@ -1,53 +1,224 @@
-# Building Management Dashboard
+# BUILDING MANAGEMENT DASHBOARD 
+## 1. Requirements
 
-A runnable React + Vite recreation of the three reference screenshots.
+| Requirement | Details |
+| --- | --- |
+| Operating system | **Windows 11**, **macOS**, or **Arch Linux** (other recent Linux distributions should work too) |
+| **Node.js** | **20.19 or newer**; a current **LTS release** is recommended |
+| **npm** | Installed with Node.js on Windows/macOS; installed separately with `pacman` on Arch |
 
-## Open immediately without installing anything
+### Dependencies 
 
-Unzip the project and double-click **`preview.html`**. This standalone browser version reproduces the pages and interactions without npm or a development server. It shares the same stylesheet, building render, and demo records as the React source.
+| Package | Purpose | Version range in project |
+| --- | --- | --- |
+| `react` | User interface | `^19.0.0` |
+| `react-dom` | Renders React in the browser | `19.0.0` |
+| `lucide-react` | Sidebar and interface icons | `0.468.0` |
+| `vite` | Development server and production build | `6.0.5` |
+| `@vitejs/plugin-react` | React support in Vite | `4.3.4` |
 
-## Run the React version locally
+To install *every dependency*, from the /Dashboard directory simply run:
 
-Requirements: Node.js 20+ and npm.
+```bash
+npm install
+```
+## 2. Download and extract
+
+1. Download the project ZIP and extract it.
+2. Open the extracted **`building-dashboard`** folder in VS Code (**File → Open Folder**) or another editor.
+3. Open a terminal *in that folder*. It must contain `package.json` and `src/`.
+4. Follow the instructions for your operating system below.
+
+If you're already in the `building-dashboard` directory and have installed Node.js, you can skip straight to:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the URL printed by Vite (usually **http://localhost:5173**).
+Open the **Local** address printed in the terminal to view the website. 
 
-## Pages
+## 3. Windows 11 setup
 
-- **Home** (`/#home`): green navigation shell and the exact building visualization cropped from your supplied screenshot. Clicking a floor's green marker opens its sensor information.
-- **Analytics** (`/#analytics`): screenshot-matched grid of 20 device cards with online, warning and offline states. Click a card to inspect a sensor.
-- **Network** (`/#network`): 80-row, searchable event log table styled after the screenshot. Click a row to inspect the related sensor.
-- **Settings** (`/#settings`): basic preference controls.
+Use **PowerShell**, either from Windows Terminal or VS Code (**Terminal → New Terminal**).
 
-Navigation, search, sensor inspection dialogs, notification menu, and responsive layout work. The URLs can be opened directly, refreshed and shared.
+**A. Install Node.js (includes npm)**
 
-## Data and 3D integration
+```powershell
+winget install --id OpenJS.NodeJS.LTS --exact
+```
 
-**Important:** all sensor readings and logs are currently *demo data*, copied from (or filled in to resemble) the supplied screenshots. They are **not** live readings from the actual Raspberry Pi, MQTT broker or Wirepas gateway. Replace or populate `src/data.js` from your data ingestion API to connect real readings.
+Alternatively, download the **LTS** installer from <https://nodejs.org/>. If Node.js is newly installed, **close and reopen** VS Code/the terminal so your `PATH` updates.
 
-The home building is an **image of the supplied building**, with the original baked-in Live badge removed. The new **Live** pill is its own non-interactive HTML/CSS status indicator overlaid at the bottom-right of the building view. The building is not a navigable Three.js model. That gives visual fidelity, but you will need a GLB/GLTF model if you want orbit, pan, zoom, or selectable 3D floors. The `.building-viewport` section of `src/main.jsx` is the place to replace the static image with a React Three Fiber scene.
+**B. Verify the installation**
 
-## Build for deployment
+```powershell
+node --version
+npm --version
+```
+
+Both commands should print version numbers.
+
+**C. Open the project folder**
+
+For example, if you extracted it to Downloads:
+
+```powershell
+cd "$HOME\Downloads\building-dashboard"
+```
+
+Adjust the path to where you extracted the ZIP. Check that `package.json` is in this folder.
+
+**D. Install dependencies and start the website**
+
+```powershell
+npm install
+npm run dev
+```
+
+Open the `Local` URL printed by Vite in your browser.
+
+**PowerShell note:** If you see an error such as *“npm.ps1 cannot be loaded because running scripts is disabled”*, use `npm.cmd` instead (no execution-policy change required):
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+## 4. macOS setup
+
+Use **Terminal** or the VS Code integrated terminal.
+
+**A. Install Node.js (includes npm)**
+
+With Homebrew:
 
 ```bash
-npm run build
+brew install node
 ```
 
-Deploy the generated `dist/` directory to Vercel, Netlify or any static hosting provider. The application uses hash-based routes so it also works with static hosting without rewrites.
+If you don't use Homebrew, install the Node.js LTS version from <https://nodejs.org/>.
 
-## Project structure
+**B. Verify**
+
+```bash
+node --version
+npm --version
+```
+
+If you installed Node.js just now, restart your terminal if necessary.
+
+**C. Go to the project folder**
+
+```bash
+cd ~/Downloads/building-dashboard
+```
+
+Change the path if the ZIP was extracted elsewhere. You can also open the folder in VS Code and use its terminal.
+
+**D. Install and run**
+
+```bash
+npm install
+npm run dev
+```
+## 5. Arch Linux setup
+
+Use your preferred terminal.
+
+**A. Update package databases/system and install Node.js plus npm**
+
+```bash
+sudo pacman -Syu nodejs npm
+```
+
+Arch packages `nodejs` and `npm` separately, so install **both**.
+
+**B. Verify**
+
+```bash
+node --version
+npm --version
+```
+
+**C. Go to the project folder**
+
+```bash
+cd ~/Downloads/building-dashboard
+```
+
+Change the path if your extracted project is elsewhere.
+
+**D. Install and run**
+
+```bash
+npm install
+npm run dev
+```
+
+**Tip:** Do **not** run `sudo npm install` inside this project. `npm install` should work as your normal user.
+
+## 6. Running, stopping, and building
+
+Run these commands from the directory containing `package.json`. They work on **Windows, macOS, and Arch Linux**.
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Installs the packages from `package.json` (run on first setup or after dependencies change) |
+| `npm run dev` | Starts the Vite development server; open the URL it prints |
+
+- **To stop** the development server: press **Ctrl+C** in the terminal where it is running.
+- **To restart** later: open the project directory and run `npm run dev` again; you generally do **not** need to reinstall packages.
+- If port `5173` is busy, Vite may choose another port. **Use the address shown in your terminal.**
+
+## 7. Pages and project structure
+
+The dashboard is currently organized as follows: 
 
 ```text
-public/building-scene.png   Reference building render (from screenshot)
-src/main.jsx               React pages, navigation and interactions
-src/data.js                Sensor and log demo data
-src/styles.css             Pixel-oriented styling and responsive rules
-preview.html / preview.js Standalone HTML/JS preview (no npm)
-index.html                 React HTML entry point
-vite.config.js             Vite config
+building-dashboard/
+├── package.json            # npm dependency list and run commands
+├── README.md               # Setup instructions (this file)
+├── index.html              # Main React HTML entry
+├── vite.config.js          # Vite configuration
+├── .gitignore              # Excludes node_modules/, dist/, etc.
+├── preview.html            # Standalone browser preview
+├── preview.js              # Standalone preview code
+├── public/
+│   └── building-scene.png  # Static building artwork, without a Live badge
+└── src/
+    ├── main.jsx            # React pages, buttons, navigation, UI behavior
+    ├── data.js             # Hardcoded demo sensors and logs
+    └── styles.css          # Theme, layout, responsive design, Live styling
 ```
+
+**To customize the dashboard:**
+
+- Change demo sensor readings and log entries in `src/data.js`.
+- Change the visual theme/layout in `src/styles.css`.
+- Change navigation, interactions, or HTML elements in `src/main.jsx`.
+- Replace `public/building-scene.png` if you have a different building rendering.
+- The independent, disabled **Live** button is implemented in `src/main.jsx` and styled with `.live-indicator` in `src/styles.css`. It is **not** part of the PNG.
+- `preview.js` implements the standalone preview separately; changes made only to React components may **not** automatically appear in `preview.html`.
+
+## 8. Future database / MQTT integration (not implemented)
+
+For a real sensor dashboard, a possible architecture is:
+
+```text
+DECT NR+ sensor nodes
+       ↓
+Wirepas sink + Raspberry Pi gateway
+       ↓
+Mosquitto MQTT broker
+       ↓
+Python MQTT subscriber / backend (future component)
+       ↓
+PostgreSQL or another database (future component)
+       ↓
+HTTP API / WebSocket (future component)
+       ↓
+React dashboard (this project)
+```
+
+The current website **does not include** that backend or a database connection. 
