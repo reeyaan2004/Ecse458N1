@@ -14,6 +14,7 @@
 | `react` | User interface | `19.0.0` |
 | `react-dom` | Renders React in the browser | `19.0.0` |
 | `lucide-react` | Sidebar and interface icons | `0.468.0` |
+| `three` | 3D building geometry, lighting, and OrbitControls | `^0.180.0` |
 | `vite` | Development server and production build | `6.0.5` |
 | `@vitejs/plugin-react` | React support in Vite | `4.3.4` |
 
@@ -222,3 +223,17 @@ React dashboard (this project)
 ```
 
 The current website **does not include** that backend or a database connection. 
+
+## 3D building viewer (Home)
+
+The Home page now uses `src/Building3D.jsx` with Three.js, replacing the static building picture.
+
+- Drag with your mouse (or one finger) to rotate the building.
+- Scroll (or pinch) to zoom.
+- Click/tap any green 3D marker to open the existing sensor detail drawer.
+- Geometry, grey materials, roof and stairwell: edit `src/Building3D.jsx`.
+- Viewer background, height, helper text: edit `src/styles.css`.
+- The building is a **procedural approximation** of the existing dashboard image, not a verified Trottier CAD/Blender model. For architectural fidelity, replace its primitives with a `.glb` model using `GLTFLoader`.
+- Data remains simulated; the status badge says `Demo` rather than claiming real sensor telemetry.
+
+After changing the dependency list, run `npm install` in the project folder (this will also update `package-lock.json`), then `npm run dev`.

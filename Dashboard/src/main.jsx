@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Menu, House, ChartNoAxesColumnIncreasing, Network, Settings,
@@ -7,6 +7,7 @@ import {
   WifiOff, Radio, LogOut, Info, CircleHelp
 } from 'lucide-react';
 import { sensors, logs, fmt } from './data.js';
+import Building3D from './Building3D.jsx';
 import './styles.css';
 
 const routes = ['home', 'analytics', 'network', 'settings'];
@@ -91,17 +92,15 @@ function Logs({ search, openSensor }) {
 }
 
 function Home({ onSensor }) {
-  // The architectural visualization is cropped directly from the user's reference
-  // to retain its exact lighting, texture, geometry and marker placement.
-  const floors = [4, 3, 2, 1];
+  const handleMarkerClick = useCallback(index => onSensor(sensors[index]), [onSensor]);
   return (
     <section className="home-page" aria-label="Building overview">
       <div className="building-viewport">
-        <img className="building-image" src="./building-scene.png" alt="Transparent five-storey glass building with four green sensor markers" />
-        {floors.map((floor, i) => <button key={floor} title={`Floor ${floor} — view sensors`} className={`building-hotspot hotspot-${i}`} onClick={() => onSensor(sensors[i])} aria-label={`View floor ${floor} sensors`} />)}
-        <button type="button" className="live-indicator" disabled aria-label="Live status">
+        <Building3D onSensor={handleMarkerClick} />
+        <div className="viewer-hint">Drag to rotate · Scroll to zoom · Click a green sensor</div>
+        <button type="button" className="live-indicator" disabled aria-label="Demo status (not connected to live sensors)">
           <span className="live-indicator-dot" aria-hidden="true" />
-          <span>Live</span>
+          <span>Demo</span>
           <ChevronDown className="live-indicator-chevron" size={18} strokeWidth={1.7} aria-hidden="true" />
         </button>
       </div>
