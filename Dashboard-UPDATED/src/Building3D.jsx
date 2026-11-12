@@ -70,9 +70,10 @@ function BuildingPicker({ value, onChange }) {
   );
 }
 
-function FloorPlan({ building, index, visible, onBack, onDetails }) {
-  const spot = building.sensors[index];
-  const plan = building.plans[spot.level];
+function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible, onBack, onDetails, onNext, onPrev }) {
+  const floorSensors = building.sensors.filter(s => s.level === floor);
+  const spot =building.sensors.find(s => s.data === selectedSensor) || floorSensors[0];
+  const plan = building.plans[floor];
   const sensor = sensors[spot.data];
   const fp = building.footprint;
   const cz = (fp.z0 + fp.z1) / 2;
@@ -110,6 +111,8 @@ function FloorPlan({ building, index, visible, onBack, onDetails }) {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" style={btn(false)} onClick={onPrev}>← Previous Floor</button>
+            <button type="button" style={btn(false)} onClick={onNext}>Next Floor →</button>
             <button type="button" style={btn(false)} onClick={onBack}>← Back to building</button>
             <button type="button" style={btn(true)} onClick={() => onDetails(spot.data)}>Sensor details</button>
           </div>
@@ -168,16 +171,37 @@ function FloorPlan({ building, index, visible, onBack, onDetails }) {
           {(plan.notes || []).map((n, i) => (
             <text key={i} x={px(n.x)} y={py(n.z) + 4} textAnchor="middle" fontSize="11.5" fill="#55675f" fontFamily="system-ui, sans-serif">{n.text}</text>
           ))}
+          
+          {floorSensors.map(sensorSpot => (
+            <g
+              key={sensorSpot.data}
+              style={{ cursor: 'pointer' }}
+              onClick={() => setSelectedSensor(sensorSpot.data)}
+            >
+              <circle
+                cx={px(sensorSpot.x)}
+                cy={py(sensorSpot.z)}
+                r="9"
+                fill={
+                  sensorSpot.data === selectedSensor
+                    ? "#0be75c"
+                    : "#2a6141"
+                }
+                stroke="#fff"
+                strokeWidth="3"
+              />
 
-          <g style={{ cursor: 'pointer' }} onClick={() => onDetails(spot.data)}>
-            <circle cx={px(spot.x)} cy={py(spot.z)} r="10" fill="#19f76f" opacity=".5">
-              <animate attributeName="r" values="10;28" dur="1.6s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values=".55;0" dur="1.6s" repeatCount="indefinite" />
-            </circle>
-            <circle cx={px(spot.x)} cy={py(spot.z)} r="9" fill="#0be75c" stroke="#fff" strokeWidth="3" />
-            <rect x={px(spot.x) - 40} y={py(spot.z) - 42} width="80" height="22" rx="6" fill={GREEN} />
-            <text x={px(spot.x)} y={py(spot.z) - 27} textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">{sensor.name}</text>
-          </g>
+              <text
+                x={px(sensorSpot.x)}
+                y={py(sensorSpot.z) - 15}
+                textAnchor="middle"
+                fontSize="11"
+                fill="#fff"
+              >
+                {sensors[sensorSpot.data].name}
+              </text>
+            </g>
+))}
         </svg>
         <div style={{ font: '12px system-ui, sans-serif', color: '#6b7c75', marginTop: 4 }}>
           {plan.windows === false ? 'Below grade: no windows · ' : ''}Room positions are approximate · Click the green sensor for its readings · Esc to go back
@@ -188,16 +212,22 @@ function FloorPlan({ building, index, visible, onBack, onDetails }) {
 }
 
 export default function Building3D({ onSensor }) {
+  
   const mountRef = useRef(null);
   const homeRef = useRef(null);
   const [buildingId, setBuildingId] = useState('trottier');
-  const [planIndex, setPlanIndex] = useState(null);   // which sensor's floor plan is open
+  //const [planIndex, setPlanIndex] = useState(null);   // which sensor's floor plan is open
+  const [selectedFloor, setSelectedFloor] = useState(null);
+  const [selectedSensor, setSelectedSensor] = useState(null);
   const [planVisible, setPlanVisible] = useState(false);
   const building = BUILDINGS.find(b => b.id === buildingId);
-
+  const floors = Object.keys(building.plans)
+    .map(Number)
+    .sort((a, b) => a - b);
   const chooseBuilding = id => {
     setPlanVisible(false);
-    setPlanIndex(null);
+    setSelectedFloor(null);
+    setSelectedSensor(null);
     setBuildingId(id);
   };
 
@@ -284,14 +314,25 @@ export default function Building3D({ onSensor }) {
       controls.enabled = false;
       flight = { fromPos: camera.position.clone(), fromTarget: controls.target.clone(), pos, target, start: performance.now(), duration, done };
     }
+    
     function focusSensor(index) {
-      if (flight) return;
-      const p = markers[index].group.position.clone();
-      flyTo(p.clone().add(new THREE.Vector3(0.8, 0.6, 5.2)), p, 1000, () => {
-        setPlanIndex(index);
-        requestAnimationFrame(() => setPlanVisible(true));
-      });
+  if (flight) return;
+  const p = markers[index].group.position.clone();
+  const sensor = building.sensors[index];
+  flyTo(
+    p.clone().add(new THREE.Vector3(0.8, 0.6, 5.2)),
+    p,
+    1000,
+    () => {
+      setSelectedFloor(sensor.level);
+      setSelectedSensor(sensor.data);
+
+      requestAnimationFrame(() =>
+        setPlanVisible(true)
+      );
     }
+  );
+}
     homeRef.current = () => {
       setPlanVisible(false);
       flyTo(home.pos.clone(), home.target.clone(), 1000, () => { controls.enabled = true; });
@@ -383,25 +424,44 @@ export default function Building3D({ onSensor }) {
 
   // Esc closes the floor plan (unless the sensor-details drawer is open; Esc closes that first).
   useEffect(() => {
-    if (planIndex === null) return;
+    if (selectedFloor === null) return;
     const onKey = e => {
       if (e.key === 'Escape' && !document.querySelector('.details-drawer')) homeRef.current?.();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [planIndex]);
+  }, [selectedFloor]);
 
   return (
     <>
       <div ref={mountRef} className="building-3d" aria-label={`Interactive 3D model of the ${building.fullName}. Drag to rotate, scroll to zoom, click green dots for sensors.`} />
       <BuildingPicker value={buildingId} onChange={chooseBuilding} />
-      {planIndex !== null && (
+      {selectedFloor !== null && (
         <FloorPlan
           building={building}
-          index={planIndex}
+          floor={selectedFloor}
+          selectedSensor={selectedSensor}
+          setSelectedSensor={setSelectedSensor}
           visible={planVisible}
           onBack={() => homeRef.current?.()}
           onDetails={dataIndex => onSensor(dataIndex)}
+          onNext={() => {
+            const idx = floors.indexOf(selectedFloor);
+            if (idx < floors.length - 1) {const newFloor = floors[idx + 1];
+              const floorSensors = building.sensors.filter(s => s.level === newFloor);
+              setSelectedFloor(newFloor);
+              setSelectedSensor(floorSensors[0].data);
+            }
+          }}
+
+          onPrev={() => {
+            const idx = floors.indexOf(selectedFloor);
+            if (idx > 0) {const newFloor = floors[idx - 1];
+              const floorSensors = building.sensors.filter(s => s.level === newFloor);
+              setSelectedFloor(newFloor);
+              setSelectedSensor(floorSensors[0].data);
+            }
+          }}
         />
       )}
     </>

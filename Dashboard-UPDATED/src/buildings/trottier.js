@@ -71,7 +71,15 @@ const PLANS = {
 // One sensor per floor. data = index in data.js sensors; x / z = spot on the 2D plan.
 const SPOTS = [
   { level: 5, x: -0.5, z: 1.3 },   // Sensor 1 → 5120 Electric circuits
+  { level: 5, x: 5.0, z: 1.3 },    // 5150 EM waves
+  { level: 5, x: -6.0, z: -1.3 },  // 5070 Microelectronics
+  { level: 5, x: 0.0, z: -1.3 },   // Open study
+
   { level: 4, x: -3.3, z: 1.3 },   // Sensor 2 → 4090 Test & measurement
+  { level: 4, x: -7.0, z: 1.3 },   // 4060 Digital logic
+  { level: 4, x: 4.5, z: 1.3 },    // 4120 Digital systems
+  { level: 4, x: 8.5, z: -1.3 },   // 4180 Telecom
+  
   { level: 3, x: 0.0, z: 1.3 },    // Sensor 3 → Study area
   { level: 2, x: -6.0, z: -1.3 },  // Sensor 4 → Lounge
   { level: 1, x: -3.0, z: -1.3 },  // Sensor 5 → Cafeteria
