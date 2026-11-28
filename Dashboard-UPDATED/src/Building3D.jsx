@@ -9,7 +9,7 @@ import mcconnell from './buildings/mcconnell.js';
 
 // Every building lives in src/buildings/<name>.js and provides:
 // name, camera, footprint, plans (2D floor plans), sensors (markers + plan spots) and build() (3D geometry).
-const BUILDINGS = [trottier, wong, rutherford, mcconnell];
+export const BUILDINGS = [trottier, wong, rutherford, mcconnell];
 const LEVEL_HEIGHT = 1.6;
 const GREEN = '#2a6141';
 
@@ -70,18 +70,25 @@ function BuildingPicker({ value, onChange }) {
   );
 }
 
-function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible, onBack, onDetails, onNext, onPrev }) {
-  const floorSensors = building.sensors.filter(s => s.level === floor);
-  const spot =building.sensors.find(s => s.data === selectedSensor) || floorSensors[0];
+function FloorPlan({ building, floor, sensors, selectedSensor, setSelectedSensor, visible, onBack, onDetails, onNext, onPrev }) {
+  const floorSensors =sensors.filter(s => s.building === building.id && Number(s.floor) === floor);  
+  const spot =floorSensors.find(s => s.id === selectedSensor?.id) || selectedSensor || null;;
+  console.log(selectedSensor);
   const plan = building.plans[floor];
-  const sensor = sensors[spot.data];
+  const sensor = spot ?? {name: 'No sensor',id: ''};;
   const fp = building.footprint;
   const cz = (fp.z0 + fp.z1) / 2;
   const SIDE_Z = { street: [cz + 0.55, fp.z1], campus: [fp.z0, cz - 0.55], full: [fp.z0, fp.z1] };
-  const here = plan.rooms.find(rm => {
-    const [z0, z1] = SIDE_Z[rm.side];
-    return rm.kind !== 'void' && spot.x >= rm.x0 && spot.x <= rm.x1 && spot.z >= z0 && spot.z <= z1;
-  });
+  const here = spot
+    ? plan.rooms.find(rm => {
+        const [z0, z1] = SIDE_Z[rm.side];
+        return rm.kind !== 'void' &&
+              spot.x >= rm.x0 &&
+              spot.x <= rm.x1 &&
+              spot.z >= z0 &&
+              spot.z <= z1;
+      })
+    : null;
   const PAD = 56, K = 800 / (fp.x1 - fp.x0);
   const px = x => PAD + (x - fp.x0) * K;
   const py = z => PAD + (z - fp.z0) * K;   // University Street at the bottom
@@ -114,7 +121,7 @@ function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible
             <button type="button" style={btn(false)} onClick={onPrev}>← Previous Floor</button>
             <button type="button" style={btn(false)} onClick={onNext}>Next Floor →</button>
             <button type="button" style={btn(false)} onClick={onBack}>← Back to building</button>
-            <button type="button" style={btn(true)} onClick={() => onDetails(spot.data)}>Sensor details</button>
+            {spot && (<button type="button" style={btn(true)} onClick={() => {console.log("DETAILS CLICK", spot);onDetails(spot);}}>Sensor details</button>)}
           </div>
         </div>
 
@@ -172,18 +179,33 @@ function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible
             <text key={i} x={px(n.x)} y={py(n.z) + 4} textAnchor="middle" fontSize="11.5" fill="#55675f" fontFamily="system-ui, sans-serif">{n.text}</text>
           ))}
           
-          {floorSensors.map(sensorSpot => (
-            <g
-              key={sensorSpot.data}
-              style={{ cursor: 'pointer' }}
-              onClick={() => setSelectedSensor(sensorSpot.data)}
-            >
+          {floorSensors.map((sensorSpot, index) => {
+            const sameRoomSensors = floorSensors.filter(s =>s.room === sensorSpot.room);
+            const roomIndex = sameRoomSensors.findIndex(s => s.id === sensorSpot.id);
+            const angle =(roomIndex / sameRoomSensors.length) *Math.PI * 2;
+
+            const offsetRadius = 0.35;
+
+            const drawX =
+              sensorSpot.x +
+              Math.cos(angle) * offsetRadius;
+
+            const drawZ =
+              sensorSpot.z +
+              Math.sin(angle) * offsetRadius;
+
+            return (
+              <g
+                key={sensorSpot.id}
+                style={{ cursor: 'pointer' }}
+                onClick={() => setSelectedSensor(sensorSpot)}
+              >
               <circle
-                cx={px(sensorSpot.x)}
-                cy={py(sensorSpot.z)}
+                cx={px(drawX)}
+                cy={py(drawZ)}
                 r="9"
                 fill={
-                  sensorSpot.data === selectedSensor
+                  sensorSpot.id === selectedSensor?.id
                     ? "#0be75c"
                     : "#2a6141"
                 }
@@ -192,16 +214,17 @@ function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible
               />
 
               <text
-                x={px(sensorSpot.x)}
-                y={py(sensorSpot.z) - 15}
+                x={px(drawX)}
+                y={py(drawZ) - 15}
                 textAnchor="middle"
                 fontSize="11"
                 fill="#fff"
               >
-                {sensors[sensorSpot.data].name}
+                {sensorSpot.name}
               </text>
             </g>
-))}
+          );
+        })}
         </svg>
         <div style={{ font: '12px system-ui, sans-serif', color: '#6b7c75', marginTop: 4 }}>
           {plan.windows === false ? 'Below grade: no windows · ' : ''}Room positions are approximate · Click the green sensor for its readings · Esc to go back
@@ -211,7 +234,7 @@ function FloorPlan({ building, floor, selectedSensor, setSelectedSensor, visible
   );
 }
 
-export default function Building3D({ onSensor }) {
+export default function Building3D({ sensors, onSensor }) {
   
   const mountRef = useRef(null);
   const homeRef = useRef(null);
@@ -290,6 +313,8 @@ export default function Building3D({ onSensor }) {
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     const markers = [];
     const hitTargets = [];
+
+    //const buildingSensors = sensors.filter( s=>s.building === building.id);
     building.sensors.forEach((s, i) => {
       const marker = new THREE.Group();
       marker.position.set(...s.marker);
@@ -325,7 +350,7 @@ export default function Building3D({ onSensor }) {
     1000,
     () => {
       setSelectedFloor(sensor.level);
-      setSelectedSensor(sensor.data);
+      setSelectedSensor(sensors.find(s => s.id === `DEV-${1000 + sensor.data}`));
 
       requestAnimationFrame(() =>
         setPlanVisible(true)
@@ -440,26 +465,27 @@ export default function Building3D({ onSensor }) {
         <FloorPlan
           building={building}
           floor={selectedFloor}
+          sensors={sensors}
           selectedSensor={selectedSensor}
           setSelectedSensor={setSelectedSensor}
           visible={planVisible}
           onBack={() => homeRef.current?.()}
-          onDetails={dataIndex => onSensor(dataIndex)}
+          onDetails={(sensorObj) => {console.log("PASSING TO APP", sensorObj);onSensor(sensorObj);}}
           onNext={() => {
             const idx = floors.indexOf(selectedFloor);
             if (idx < floors.length - 1) {const newFloor = floors[idx + 1];
-              const floorSensors = building.sensors.filter(s => s.level === newFloor);
+              const floorSensors =sensors.filter(s =>s.building === building.id &&Number(s.floor) === newFloor);
               setSelectedFloor(newFloor);
-              setSelectedSensor(floorSensors[0].data);
+              if (floorSensors.length > 0) {setSelectedSensor(floorSensors[0]);}
             }
           }}
 
           onPrev={() => {
             const idx = floors.indexOf(selectedFloor);
             if (idx > 0) {const newFloor = floors[idx - 1];
-              const floorSensors = building.sensors.filter(s => s.level === newFloor);
+              const floorSensors =sensors.filter(s =>s.building === building.id &&Number(s.floor) === newFloor);
               setSelectedFloor(newFloor);
-              setSelectedSensor(floorSensors[0].data);
+              if (floorSensors.length > 0) {setSelectedSensor(floorSensors[0]);}
             }
           }}
         />
