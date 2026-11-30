@@ -250,15 +250,87 @@ button:disabled { cursor: not-allowed; }
 }
 
 .move-modal {
-  width: 400px;
+  width: min(400px, 92vw);
   margin: auto;
-  background: white;
-  color: black;
+  background: linear-gradient(#06442c, #002519);
+  color: #f4fff9;
   padding: 24px;
-  border-radius: 12px;
+  border: 1px solid #169258;
+  border-radius: 15px;
+  box-shadow: 0 12px 40px #00170e99;
+  color-scheme: dark;
+}
+
+.move-modal h3 {
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.move-modal p {
+  color: #a4c4b8;
+  font-size: 14px;
+  margin-bottom: 24px;
+}
+
+.move-modal label {
+  display: block;
+  color: #accbbb;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 8px;
 }
 
 .move-modal select {
   width: 100%;
-  padding: 10px;
+  padding: 12px;
+  background: #083927;
+  color: #f4fff9;
+  border: 1px solid #197c53;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.move-modal select:focus {
+  outline: 2px solid #34f477;
+  outline-offset: 2px;
+}
+
+.move-modal select option {
+  background: #083927;
+  color: #f4fff9;
+}
+
+.move-modal button {
+  width: calc(50% - 6px);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+/* Close button */
+.move-modal button:first-of-type {
+  background: transparent;
+  color: #accbbb;
+  border: 1px solid #197c53;
+  margin-right: 12px;
+}
+
+.move-modal button:first-of-type:hover {
+  background: #164c3a;
+}
+
+/* Save button */
+.move-modal button:last-of-type {
+  background: #00d448;
+  color: #002519;
+  border: 1px solid #00d448;
+}
+
+.move-modal button:last-of-type:hover {
+  background: #00bc40;
 }
