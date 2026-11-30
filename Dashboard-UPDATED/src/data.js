@@ -12,7 +12,13 @@ const ages = ['5m ago','3m ago','8m ago','3m ago','5m ago','9m ago','9m ago','6m
 export const sensors = Array.from({ length: 20 }, (_, i) => ({
   id: `DEV-${1000 + i}`,
   name: `Sensor ${i + 1}`,
+
+  building: 'trottier',
+  floor: 1,
+  room: '110',
+
   location: locations[i % locations.length],
+
   temperature: temps[i],
   humidity: hums[i],
   pressure: pres[i],

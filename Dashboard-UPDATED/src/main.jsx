@@ -6,9 +6,10 @@ import {
   Wifi, Activity, Thermometer, Droplets, Gauge, Check, AlertTriangle,
   WifiOff, Radio, LogOut, Info, CircleHelp
 } from 'lucide-react';
-import { sensors, logs, fmt } from './data.js';
+import { sensors as initialSensors, logs, fmt } from './data.js';
 import Building3D from './Building3D.jsx';
 import './styles.css';
+import { BUILDINGS} from './Building3D.jsx';
 
 const routes = ['home', 'analytics', 'network', 'settings'];
 
@@ -35,10 +36,10 @@ function SensorCard({ sensor, onOpen }) {
   );
 }
 
-function Analytics({ search, openSensor }) {
+function Analytics({ sensors, search, openSensor }) {
   const shown = useMemo(() => sensors.filter(s =>
     `${s.name} ${s.id} ${s.location} ${s.status}`.toLowerCase().includes(search.toLowerCase())
-  ), [search]);
+  ), [sensors, search]);
   return (
     <section className="analytics-page dark-page" aria-label="Devices and sensors">
       <div className="section-heading">
@@ -51,11 +52,12 @@ function Analytics({ search, openSensor }) {
       {shown.length > 0 ? (
         <div className="sensor-grid">{shown.map(sensor => <SensorCard key={sensor.id} sensor={sensor} onOpen={openSensor} />)}</div>
       ) : <div className="empty-state">No sensors match “{search}”.</div>}
+      
     </section>
   );
 }
 
-function Logs({ search, openSensor }) {
+function Logs({ sensors, search, openSensor }) {
   const shown = useMemo(() => logs.filter(l =>
     `${l.time} ${l.level} ${l.sensor} ${l.device} ${l.event} ${l.temperature} ${l.humidity} ${l.pressure}`.toLowerCase().includes(search.toLowerCase())
   ), [search]);
@@ -91,12 +93,15 @@ function Logs({ search, openSensor }) {
   );
 }
 
-function Home({ onSensor }) {
-  const handleMarkerClick = useCallback(index => onSensor(sensors[index]), [onSensor]);
+function Home({ sensors, onSensor }) {
+  const handleMarkerClick = useCallback(
+    sensor => onSensor(sensor),
+    [onSensor]
+  );
   return (
     <section className="home-page" aria-label="Building overview">
       <div className="building-viewport">
-        <Building3D onSensor={handleMarkerClick} />
+        <Building3D sensors={sensors} onSensor={handleMarkerClick} />
         <div className="viewer-hint">Drag to rotate · Scroll to zoom · Click a green sensor</div>
         <button type="button" className="live-indicator" disabled aria-label="Demo status (not connected to live sensors)">
           <span className="live-indicator-dot" aria-hidden="true" />
@@ -108,7 +113,7 @@ function Home({ onSensor }) {
   );
 }
 
-function SettingsPage() {
+function SettingsPage({ resetLocations }) {
   const [alerts, setAlerts] = useState(true);
   const [updates, setUpdates] = useState(true);
   return <section className="settings-page dark-page">
@@ -119,11 +124,29 @@ function SettingsPage() {
       <label className="settings-option"><span><Bell size={20} /> Status alerts</span><input type="checkbox" checked={alerts} onChange={e => setAlerts(e.target.checked)} /></label>
       <label className="settings-option"><span><Activity size={20} /> Live update indicator</span><input type="checkbox" checked={updates} onChange={e => setUpdates(e.target.checked)} /></label>
       <div className="config-note"><Info size={17} /> MQTT and DECT NR+ data integration can be attached to the data layer without redesigning these pages.</div>
+      
+      <button onClick={() => {const confirmed = window.confirm(
+        'This will reset all sensor locations to their default positions. This cannot be undone. Continue?');
+      if (confirmed) {resetLocations();}}}
+    style={{
+      marginTop: '20px',
+      padding: '12px 16px',
+      borderRadius: '8px',
+      border: 'none',
+      background: '#c62828',
+      color: 'white',
+      fontWeight: 600
+    }}
+  >
+    Reset Sensor Locations
+  </button>
+
     </div>
   </section>;
 }
 
-function DetailsDrawer({ sensor, onClose }) {
+function DetailsDrawer({ sensor, onClose, onMove }) {
+  console.log("DRAWER SENSOR:", sensor);
   useEffect(() => {
     if (!sensor) return;
     const handleEscape = e => e.key === 'Escape' && onClose();
@@ -145,17 +168,146 @@ function DetailsDrawer({ sensor, onClose }) {
       </div>
       <div className="detail-location">Firmware <strong className="mono">{sensor.version}</strong></div>
       <div className="detail-location">Last seen <strong>{sensor.lastSeen}</strong></div>
+      <button className="move-sensor-btn" onClick={() => onMove(sensor)}> Move Sensor </button>
       <div className="drawer-foot">Values shown here are from the screenshot-matched demo dataset.</div>
     </aside>
   </div>;
 }
 
+function MoveSensorModal({ sensor, onClose, onSave }) {
+  const [building, setBuilding] = useState(sensor?.building || 'trottier');
+  const [floor, setFloor] = useState(sensor?.floor?.toString() || '');
+  const [room, setRoom] = useState(sensor?.room || '');
+  const selectedBuilding = BUILDINGS.find(b => b.id === building);
+
+  const currentPlan =selectedBuilding?.plans?.[Number(floor)];
+  const rooms = currentPlan?.rooms?.filter(r => r.kind !== 'void' && r.kind !== 'core' ) ?? [];
+  console.log("ROOMS LENGTH:", rooms.length);
+  const floors =selectedBuilding? Object.keys(selectedBuilding.plans): [];
+  const selectedRoom =rooms.find(r =>(r.id || r.name) === room);
+  useEffect(() => {
+    if (!sensor) return;
+
+    setBuilding(sensor.building || 'trottier');
+    setFloor(sensor.floor?.toString() || '');
+    setRoom(sensor.room || '');
+  }, [sensor]);
+  
+  useEffect(() => {
+    if (!sensor) return;
+
+    setBuilding(sensor.building || 'trottier');
+    setFloor(String(sensor.floor || ''));
+    setRoom(sensor.room || '');
+  }, [sensor]);
+
+  const previousBuilding = sensor?.building;
+  const previousFloor = String(sensor?.floor ?? '');
+
+  useEffect(() => {
+    if (
+      building === previousBuilding &&
+      floor === previousFloor
+    ) {
+      return;
+    }
+    setRoom('');
+  }, [building, floor]);
+
+  console.log("building:", building);
+  console.log("floors:", floors);
+  console.log("floor:", floor);
+  console.log("rooms:", rooms);
+
+  if (!sensor) return null;
+
+  return (
+    <div className="drawer-backdrop">
+      <div className="move-modal">
+        <h3>Move Sensor</h3>
+        <p> {sensor.name} ({sensor.id}) </p>
+        <label>Building</label>
+        <select value={building} onChange={e => setBuilding(e.target.value)}>
+          <option value="trottier">Trottier</option>
+          <option value="wong">Wong</option>
+          <option value="rutherford">Rutherford</option>
+          <option value="mcconnell">McConnell</option>
+        </select>
+        <br /><br />
+        <label>Floor</label>
+        <select value={floor} onChange={e => setFloor(e.target.value)}>
+          {floors.map(f => (<option key={f} value={f}> Floor {f} </option> ))} </select>
+        <br /><br />
+        <label>Room</label>
+
+        <select
+          value={room}
+          onChange={e => setRoom(e.target.value)}
+        >
+          <option value="">Select room</option>
+
+          {rooms.map((r, index) => (
+            <option
+              key={`${r.id || 'room'}-${index}`}
+              value={r.id || r.name}
+            >
+              {r.id
+                ? `${r.id} ${r.name || ''}`
+                : (r.name || 'Unnamed Room')}
+            </option>
+          ))}
+        </select>
+
+        <br /><br />
+        <button onClick={onClose}> Close </button>
+        <button onClick={() => { onSave( sensor.id, building, floor, room, selectedRoom?.name );}}> Save </button>
+
+      </div>
+    </div>
+  );
+}
+
+
 function App() {
+  const [sensorList, setSensorList] = useState(() => {
+    const saved = localStorage.getItem('sensorLocations');
+    return saved
+      ? JSON.parse(saved)
+      : initialSensors;
+  });
   const [page, setPage] = useState(initialPage);
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedSensor, setSelectedSensor] = useState(null);
+  const [movingSensor, setMovingSensor] = useState(null);
   const [popover, setPopover] = useState('');
+  const moveSensor = (sensorId, building, floor, room, roomName ) => {
+    const selectedBuilding = BUILDINGS.find(b => b.id === building);
+    const roomObj = selectedBuilding?.plans?.[Number(floor)]?.rooms?.find(
+    r => (r.id || r.name) === room);
+    const updatedLocation = `${building} - Room ${room}${roomName ? ` (${roomName})` : ''}`;
+    const x = roomObj ? (roomObj.x0 + roomObj.x1) / 2 : 0;
+    const fp = selectedBuilding.footprint;
+    const cz = (fp.z0 + fp.z1) / 2;
+
+    const SIDE_Z = {
+      street: [cz + 0.55, fp.z1],
+      campus: [fp.z0, cz - 0.55],
+      full: [fp.z0, fp.z1]
+    };
+
+    const [z0, z1] =
+      SIDE_Z[roomObj?.side || 'full'];
+
+    const z = (z0 + z1) / 2;
+    setSensorList(current => current.map(sensor => sensor.id === sensorId
+          ? { ...sensor, building, floor, room, x, z, location: updatedLocation} : sensor));
+
+    if (selectedSensor && selectedSensor.id === sensorId) {setSelectedSensor(prev => ({...prev, building, floor, room, x, z, location: updatedLocation }));}
+
+    setMovingSensor(null);
+    //console.log(sensorList);
+  };
 
   useEffect(() => {
     const onHash = () => { setPage(initialPage()); setSelectedSensor(null); };
@@ -163,6 +315,17 @@ function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
+  useEffect(() => {
+    localStorage.setItem(
+      'sensorLocations',
+      JSON.stringify(sensorList)
+    );
+  }, [sensorList]);
+
+  const resetLocations = () => {
+    localStorage.removeItem('sensorLocations');
+    setSensorList(initialSensors);
+  };
   const navigate = route => { window.location.hash = route; setPage(route); setSearch(''); setSelectedSensor(null); setPopover(''); };
   const menu = [
     { name: 'Home', route: 'home', icon: House },
@@ -196,9 +359,13 @@ function App() {
       </button>; })}
     </nav>
     <main className={`main-content ${page === 'home' ? 'main-home' : 'main-dark'}`}>
-      {page === 'home' ? <Home onSensor={setSelectedSensor}/> : page === 'analytics' ? <Analytics search={search} openSensor={setSelectedSensor}/> : page === 'network' ? <Logs search={search} openSensor={setSelectedSensor}/> : <SettingsPage/>}
+      {page === 'home' ? 
+      <Home sensors={sensorList} onSensor={(sensor) => { console.log("APP RECEIVED", sensor); setSelectedSensor(sensor);}}/>
+      : page === 'analytics' ? <Analytics sensors={sensorList} search={search} openSensor={setSelectedSensor}/> 
+      : page === 'network' ? <Logs sensors={sensorList} search={search} openSensor={setSelectedSensor}/> : <SettingsPage resetLocations={resetLocations} />}
     </main>
-    <DetailsDrawer sensor={selectedSensor} onClose={() => setSelectedSensor(null)} />
+    <DetailsDrawer sensor={selectedSensor} onClose={() => setSelectedSensor(null)} onMove={setMovingSensor}/>
+    <MoveSensorModal sensor={movingSensor} onClose={() => setMovingSensor(null)} onSave={moveSensor}/>
   </div>;
 }
 
