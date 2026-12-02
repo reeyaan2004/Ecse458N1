@@ -1,0 +1,4 @@
+paho-mqtt>=2,<3
+wirepas-mesh-messaging
+psycopg[binary]>=3,<4
+Flask>=3,<4
