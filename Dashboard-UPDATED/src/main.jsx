@@ -9,9 +9,10 @@ import {
 import { sensors as initialSensors, logs, fmt } from './data.js';
 import Building3D from './Building3D.jsx';
 import './styles.css';
+import WirepasMetrics from './WirepasMetrics.jsx';
 import { BUILDINGS} from './Building3D.jsx';
 
-const routes = ['home', 'analytics', 'network', 'settings'];
+const routes = ['home', 'analytics', 'network', 'settings', 'wirepas'];
 
 function initialPage() {
   const hash = window.location.hash.substring(1).toLowerCase();
@@ -43,7 +44,7 @@ function Analytics({ sensors, search, openSensor }) {
   return (
     <section className="analytics-page dark-page" aria-label="Devices and sensors">
       <div className="section-heading">
-        <h2>Devices &amp; Sensors</h2>
+        <h2>Devices &amp; Sensors (Demo)</h2>
         <span className="stat-pill total">20 total</span>
         <span className="stat-pill online">18 online</span>
         <span className="stat-pill warning">1 warning</span>
@@ -64,7 +65,7 @@ function Logs({ sensors, search, openSensor }) {
   return (
     <section className="logs-page dark-page" aria-label="Network logs">
       <div className="section-heading">
-        <h2>Logs</h2>
+        <h2>Logs (Demo)</h2>
         <span className="stat-pill total">80 entries</span>
       </div>
       <div className="logs-table-wrap">
@@ -331,6 +332,7 @@ function App() {
     { name: 'Home', route: 'home', icon: House },
     { name: 'Analytics', route: 'analytics', icon: ChartNoAxesColumnIncreasing },
     { name: 'Network', route: 'network', icon: Network },
+    { name: 'Wirepas', route: 'wirepas', icon: Activity },
     { name: 'Settings', route: 'settings', icon: Settings },
   ];
 
@@ -359,7 +361,7 @@ function App() {
       </button>; })}
     </nav>
     <main className={`main-content ${page === 'home' ? 'main-home' : 'main-dark'}`}>
-      {page === 'home' ? 
+      {page === 'wirepas' ? <WirepasMetrics/> : page === 'home' ? 
       <Home sensors={sensorList} onSensor={(sensor) => { console.log("APP RECEIVED", sensor); setSelectedSensor(sensor);}}/>
       : page === 'analytics' ? <Analytics sensors={sensorList} search={search} openSensor={setSelectedSensor}/> 
       : page === 'network' ? <Logs sensors={sensorList} search={search} openSensor={setSelectedSensor}/> : <SettingsPage resetLocations={resetLocations} />}

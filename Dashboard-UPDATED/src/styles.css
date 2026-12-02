@@ -333,4 +333,9 @@ button:disabled { cursor: not-allowed; }
 
 .move-modal button:last-of-type:hover {
   background: #00bc40;
-}
+}.wp-page {padding:24px;color:#e8f0f4;overflow:auto;height:100%;}
+.wp-controls {display:flex;gap:20px;flex-wrap:wrap;margin:20px 0;}
+.wp-controls select {padding:8px;background:#263445;color:white;border:1px solid #64748b;border-radius:6px;}
+.wp-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;}
+.wp-chart {background:#172332;border:1px solid #435363;border-radius:12px;padding:16px;min-width:0;}
+.wp-chart svg {width:100%;display:block;}
